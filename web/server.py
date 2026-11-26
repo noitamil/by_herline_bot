@@ -36,7 +36,7 @@ def _public_product(p: dict) -> dict:
         "price": p["price"],
         "description": p["description"],
         "sizes": p["sizes"],
-        "photo": "/" + p["photo"],
+        "photo": p["photo"],
     }
 
 

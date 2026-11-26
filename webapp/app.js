@@ -13,6 +13,7 @@
   let activeCategory = "all";
   let selectedSize = null;
   let sending = false;
+  let staticDemo = false; // открыт со статического хостинга: заказы не отправляются
 
   // ── Telegram ──────────────────────────────────────────
   if (tg) {
@@ -264,8 +265,8 @@
 
     const items = cart.map(({ id, size, qty }) => ({ id, size, qty }));
 
-    if (!inTelegram) {
-      // Демо в обычном браузере: заказ не отправляется, т.к. нет подписи Telegram.
+    if (!inTelegram || staticDemo) {
+      // Демо: в обычном браузере или на статическом хостинге: заказ не отправляется, т.к. нет подписи Telegram.
       cart = []; saveCart();
       go("done", { number: null, demo: true }, true);
       return;
@@ -274,7 +275,7 @@
     sending = true;
     primary("отправляем…", submit, { loading: true });
     try {
-      const res = await fetch("/api/order", {
+      const res = await fetch("api/order", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": tg.initData },
         body: JSON.stringify({ items, customer }),
@@ -297,16 +298,19 @@
   function renderDone() {
     $("done-title").textContent = route.number ? `заказ №${route.number} принят` : "заказ принят";
     $("done-text").textContent = route.demo
-      ? "Демо-режим: откройте магазин из Telegram, чтобы заказ ушёл в бота."
+      ? "Это демо-версия магазина: в рабочем боте заказ сразу придёт владельцу бренда."
       : "Спасибо 🤍 Мы свяжемся с вами в ближайшее время.";
-    primary(inTelegram ? "вернуться в бота" : "к коллекции", () => (inTelegram ? tg.close() : go("home", {}, true)));
+    primary(inTelegram && !route.demo ? "вернуться в бота" : "к коллекции", () => (inTelegram && !route.demo ? tg.close() : go("home", {}, true)));
   }
 
   // ── Старт ─────────────────────────────────────────────
   async function init() {
     $("grid").innerHTML = Array.from({ length: 4 }, () => `<div><div class="card-img skeleton"></div><p class="card-name skeleton" style="height:12px;width:70%"></p></div>`).join("");
     try {
-      catalog = await (await fetch("/api/catalog")).json();
+      // На сервере бота — живой API; на статическом хостинге (GitHub Pages) — catalog.json и демо-режим.
+      const res = await fetch("api/catalog").catch(() => null);
+      if (res && res.ok) catalog = await res.json();
+      else { catalog = await (await fetch("catalog.json")).json(); staticDemo = true; }
     } catch (_) {
       $("grid").innerHTML = `<p class="muted">не удалось загрузить каталог</p>`;
       return;

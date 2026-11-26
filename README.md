@@ -35,3 +35,14 @@ cloudflared tunnel --url http://localhost:8080
 - `brand.py` — название, слоган, контакты, категории;
 - `data/products.py` и `images/` — товары и фото;
 - `handlers/` — тексты бота.
+
+## Демо-ссылка (GitHub Pages)
+
+Статическая версия мини-аппа для показа: https://noitamil.github.io/by_herline_bot/
+Витрина, корзина и оформление работают, но заказы там не отправляются — это только демо.
+
+После изменения товаров или вёрстки пересоберите её и закоммитьте папку `docs/`:
+
+```bash
+python scripts/build_pages.py
+```
