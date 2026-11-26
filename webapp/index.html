@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Магазин</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Витрина -->
+    <section id="view-home" class="view">
+      <header class="hero">
+        <p class="eyebrow">collection</p>
+        <h1 class="brand" id="brand-name">&nbsp;</h1>
+        <p class="tagline" id="brand-tagline"></p>
+      </header>
+      <nav class="chips" id="chips" aria-label="Категории"></nav>
+      <div class="grid" id="grid"></div>
+      <footer class="foot" id="foot"></footer>
+    </section>
+
+    <!-- Карточка товара -->
+    <section id="view-product" class="view" hidden>
+      <div class="pd-photo"><img id="pd-img" alt=""></div>
+      <div class="pd-body">
+        <p class="eyebrow" id="pd-cat"></p>
+        <h2 class="pd-name" id="pd-name"></h2>
+        <p class="pd-price" id="pd-price"></p>
+        <p class="pd-desc" id="pd-desc"></p>
+        <p class="label">размер</p>
+        <div class="sizes" id="pd-sizes" role="radiogroup" aria-label="Размер"></div>
+        <p class="hint" id="pd-hint">выберите размер</p>
+      </div>
+    </section>
+
+    <!-- Корзина -->
+    <section id="view-cart" class="view" hidden>
+      <h2 class="title">корзина</h2>
+      <div id="cart-list"></div>
+      <div class="cart-empty" id="cart-empty" hidden>
+        <p class="title-sm">пока пусто</p>
+                <button class="btn btn-ghost" data-go="home">к коллекции</button>
+      </div>
+      <div class="summary" id="cart-summary">
+        <div class="row"><span>товары</span><span id="sum-count"></span></div>
+        <div class="row"><span>доставка</span><span class="muted">рассчитаем после заказа</span></div>
+        <div class="row total"><span>итого</span><span id="sum-total"></span></div>
+      </div>
+    </section>
+
+    <!-- Оформление -->
+    <section id="view-checkout" class="view" hidden>
+      <h2 class="title">оформление</h2>
+      <form id="form" novalidate autocomplete="on">
+        <label class="field"><span>имя</span>
+          <input name="first_name" required maxlength="80" autocomplete="given-name">
+        </label>
+        <label class="field"><span>фамилия</span>
+          <input name="last_name" maxlength="80" autocomplete="family-name">
+        </label>
+        <label class="field"><span>номер телефона</span>
+          <input name="phone" required type="tel" maxlength="30" autocomplete="tel" placeholder="+7">
+        </label>
+        <label class="field"><span>email или @username для связи</span>
+          <input name="contact" maxlength="80">
+        </label>
+        <label class="field"><span>комментарий</span>
+          <textarea name="comment" rows="2" maxlength="500" placeholder="необязательно"></textarea>
+        </label>
+      </form>
+      <div class="summary">
+        <div id="co-lines"></div>
+        <div class="row total"><span>итого</span><span id="co-total"></span></div>
+      </div>
+      <p class="muted small">Оплата: по согласованию после подтверждения заказа.</p>
+    </section>
+
+    <!-- Готово -->
+    <section id="view-done" class="view done" hidden>
+      <div class="done-mark">🤍</div>
+      <h2 class="title" id="done-title">заказ принят</h2>
+      <p class="muted" id="done-text">Мы свяжемся с вами в ближайшее время.</p>
+    </section>
+  </div>
+
+  <!-- Кнопка «назад» для браузера (в Telegram используется нативная) -->
+  <button class="back" id="back" hidden aria-label="Назад">⟵</button>
+
+  <!-- Основная кнопка (вне Telegram или как запасной вариант) -->
+  <div class="bar" id="bar" hidden><button class="btn btn-main" id="bar-btn"></button></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

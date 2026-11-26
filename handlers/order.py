@@ -1,191 +1,147 @@
-from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery, ReplyKeyboardRemove
-from aiogram.fsm.context import FSMContext
+from html import escape
 
-from config import load_config
-from keyboards.order_kb import confirm_order_kb, cancel_reply_kb
-from keyboards.catalog_kb import product_card_kb
+from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
+
+from config import Config
+from data.products import get_product
+from handlers.catalog import send_product_card
 from keyboards.main_menu import main_menu_kb
-from data.products import PRODUCTS
+from keyboards.order_kb import BTN_CANCEL, cancel_reply_kb, confirm_order_kb, phone_reply_kb
 from states import OrderFlow
 
 router = Router()
-config = load_config()
 
 
-def get_product_by_id(product_id: str):
-    for product in PRODUCTS:
-        if product["id"] == product_id:
-            return product
-    return None
+def order_details(data: dict) -> str:
+    return (
+        f"Товар: <b>{escape(data['product_name'], quote=False)}</b>\n"
+        f"Размер: <b>{data['size']}</b>\n"
+        f"Цена: <b>{data['price']} рублей</b>\n\n"
+        f"Имя: {escape(data['first_name'], quote=False)}\n"
+        f"Фамилия: {escape(data['last_name'], quote=False)}\n"
+        f"Телефон: {escape(data['phone'], quote=False)}\n"
+        f"Контакт: {escape(data['contact'], quote=False)}"
+    )
 
 
 @router.callback_query(OrderFlow.choosing_size, F.data.startswith("size_"))
 async def choose_size(callback: CallbackQuery, state: FSMContext) -> None:
-    size = callback.data.replace("size_", "")
+    data = await state.get_data()
+    size = callback.data.removeprefix("size_")
+    if size not in data.get("sizes", []):
+        await callback.answer()
+        return
 
     await state.update_data(size=size)
     await state.set_state(OrderFlow.entering_first_name)
 
-    await callback.message.answer(
-        "Введите ваше *имя*:",
-        parse_mode="Markdown",
-        reply_markup=cancel_reply_kb()
+    await callback.message.edit_text(
+        f"<b>{escape(data['product_name'], quote=False)}</b>\n\nРазмер: <b>{size}</b> ✓", reply_markup=None
     )
+    await callback.message.answer("Введите ваше <b>имя</b>:", reply_markup=cancel_reply_kb())
     await callback.answer()
 
 
 @router.callback_query(OrderFlow.choosing_size, F.data == "back_to_product")
-async def back_to_product(callback: CallbackQuery, state: FSMContext) -> None:
+async def back_to_product(callback: CallbackQuery, state: FSMContext, config: Config) -> None:
     data = await state.get_data()
-    product_id = data.get("product_id")
-    product = get_product_by_id(product_id)
-
+    await state.clear()
+    product = get_product(data.get("product_id", ""))
     if not product:
         await callback.answer("Товар не найден", show_alert=True)
         return
-
-    text = (
-        f"*{product['name']}*\n\n"
-        f"_Цена: {product['price']} рублей_\n\n"
-        f"{product['description']}\n\n"
-        f"Доступные размеры: {', '.join(product['sizes'])}"
-    )
-
-    await state.clear()
-
-    await callback.message.edit_text(
-        text,
-        parse_mode="Markdown",
-        reply_markup=product_card_kb(product_id)
-    )
+    await callback.message.delete()
+    await send_product_card(callback.message, product, config)
     await callback.answer()
 
 
-@router.message(F.text == "Отменить заказ")
-async def cancel_order_by_text(message: Message, state: FSMContext) -> None:
-    current_state = await state.get_state()
-
-    if current_state is None:
+@router.message(F.text == BTN_CANCEL)
+async def cancel_order_by_text(message: Message, state: FSMContext, config: Config) -> None:
+    if await state.get_state() is None:
         return
-
     await state.clear()
     await message.answer(
         "Заказ отменён.\n\nВы можете начать заново:",
-        reply_markup=main_menu_kb()
+        reply_markup=main_menu_kb(config.webapp_url),
     )
 
 
-@router.message(OrderFlow.entering_first_name)
+@router.message(OrderFlow.entering_first_name, F.text)
 async def get_first_name(message: Message, state: FSMContext) -> None:
-    first_name = message.text.strip()
-
-    await state.update_data(first_name=first_name)
+    await state.update_data(first_name=message.text.strip()[:80])
     await state.set_state(OrderFlow.entering_last_name)
+    await message.answer("Введите вашу <b>фамилию</b>:")
 
-    await message.answer("Введите вашу *фамилию*:", parse_mode="Markdown")
 
-
-@router.message(OrderFlow.entering_last_name)
+@router.message(OrderFlow.entering_last_name, F.text)
 async def get_last_name(message: Message, state: FSMContext) -> None:
-    last_name = message.text.strip()
-
-    await state.update_data(last_name=last_name)
+    await state.update_data(last_name=message.text.strip()[:80])
     await state.set_state(OrderFlow.entering_phone)
+    await message.answer("Введите ваш <b>номер телефона</b>:", reply_markup=phone_reply_kb())
 
-    await message.answer("Введите ваш *номер телефона*:", parse_mode="Markdown")
 
-
-@router.message(OrderFlow.entering_phone)
+@router.message(OrderFlow.entering_phone, F.contact | F.text)
 async def get_phone(message: Message, state: FSMContext) -> None:
-    phone = message.text.strip()
-
+    phone = message.contact.phone_number if message.contact else message.text.strip()
     if len(phone) < 7:
         await message.answer("Номер выглядит слишком коротким. Введите телефон ещё раз.")
         return
 
-    await state.update_data(phone=phone)
+    await state.update_data(phone=phone[:30])
     await state.set_state(OrderFlow.entering_contact)
-
     await message.answer(
-        "Введите *email* или *@username* в Telegram для связи:",
-        parse_mode="Markdown"
+        "Введите <b>email</b> или <b>@username</b> в Telegram для связи:",
+        reply_markup=cancel_reply_kb(),
     )
 
 
-@router.message(OrderFlow.entering_contact)
+@router.message(OrderFlow.entering_contact, F.text)
 async def get_contact(message: Message, state: FSMContext) -> None:
-    contact = message.text.strip()
-
-    await state.update_data(contact=contact)
+    await state.update_data(contact=message.text.strip()[:80])
     await state.set_state(OrderFlow.confirming_order)
-
     data = await state.get_data()
 
-    text = (
-        "*Проверьте ваш заказ:*\n\n"
-        f"Товар: *{data['product_name']}*\n"
-        f"Размер: *{data['size']}*\n"
-        f"Цена: *{data['price']} рублей*\n\n"
-        f"Имя: {data['first_name']}\n"
-        f"Фамилия: {data['last_name']}\n"
-        f"Телефон: {data['phone']}\n"
-        f"Контакт: {data['contact']}"
-    )
-
     await message.answer(
-        text,
-        parse_mode="Markdown",
-        reply_markup=ReplyKeyboardRemove()
+        f"<b>Проверьте ваш заказ:</b>\n\n{order_details(data)}",
+        reply_markup=ReplyKeyboardRemove(),
     )
-
-    await message.answer(
-        "Подтвердите заказ:",
-        reply_markup=confirm_order_kb()
-    )
+    await message.answer("Подтвердите заказ:", reply_markup=confirm_order_kb())
 
 
 @router.callback_query(OrderFlow.confirming_order, F.data == "confirm_order")
-async def confirm_order(callback: CallbackQuery, state: FSMContext) -> None:
+async def confirm_order(callback: CallbackQuery, state: FSMContext, config: Config) -> None:
     data = await state.get_data()
+    await state.clear()
 
     user = callback.from_user
-    username = f"@{user.username}" if user.username else "нет username"
-
-    admin_text = (
-        "*Новый заказ*\n\n"
-        f"Товар: *{data['product_name']}*\n"
-        f"Размер: *{data['size']}*\n"
-        f"Цена: *{data['price']} рублей*\n\n"
-        f"Имя: {data['first_name']}\n"
-        f"Фамилия: {data['last_name']}\n"
-        f"Телефон: {data['phone']}\n"
-        f"Контакт: {data['contact']}\n\n"
-        f"Telegram ID: `{user.id}`\n"
-        f"Username: {username}"
-    )
+    username = f"@{escape(user.username, quote=False)}" if user.username else "нет username"
 
     await callback.bot.send_message(
         chat_id=config.admin_id,
-        text=admin_text,
-        parse_mode="Markdown"
+        text=(
+            "<b>Новый заказ</b> · из чата\n\n"
+            f"{order_details(data)}\n\n"
+            f"Telegram ID: <code>{user.id}</code>\n"
+            f"Username: {username}"
+        ),
     )
 
+    await callback.message.delete()
     await callback.message.answer(
-        "Спасибо 🤍 Ваш заказ принят! Мы свяжимся с вами в ближайшее время.",
-        reply_markup=main_menu_kb()
+        "Спасибо 🤍 Ваш заказ принят! Мы свяжемся с вами в ближайшее время.",
+        reply_markup=main_menu_kb(config.webapp_url),
     )
-    await state.clear()
     await callback.answer()
 
 
 @router.callback_query(OrderFlow.confirming_order, F.data == "cancel_order")
-async def cancel_order(callback: CallbackQuery, state: FSMContext) -> None:
+async def cancel_order(callback: CallbackQuery, state: FSMContext, config: Config) -> None:
     await state.clear()
-
+    await callback.message.delete()
     await callback.message.answer(
         "Заказ отменён.\n\nВы можете начать заново:",
-        reply_markup=main_menu_kb()
+        reply_markup=main_menu_kb(config.webapp_url),
     )
-
     await callback.answer()

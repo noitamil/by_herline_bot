@@ -31,3 +31,5 @@ temp/
 
 # VS Code (если вдруг)
 .vscode/
+# Заказы из мини-аппа
+data/orders.jsonl

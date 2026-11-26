@@ -55,3 +55,6 @@ PRODUCTS = [
     },
 
 ]
+
+def get_product(product_id: str) -> dict | None:
+    return next((p for p in PRODUCTS if p["id"] == product_id), None)

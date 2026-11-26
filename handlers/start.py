@@ -1,52 +1,59 @@
-from aiogram import Router, F
-from aiogram.filters import CommandStart
-from aiogram.types import Message
+from aiogram import F, Router
+from aiogram.filters import Command, CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.types import InlineKeyboardMarkup, Message
 
-from keyboards.main_menu import main_menu_kb
+from config import Config
+from keyboards.catalog_kb import shop_button
+from keyboards.main_menu import BTN_CONTACT, BTN_DELIVERY, main_menu_kb
 
 router = Router()
 
 
 @router.message(CommandStart())
-async def cmd_start(message: Message) -> None:
+async def cmd_start(message: Message, state: FSMContext, config: Config) -> None:
+    await state.clear()
     text = (
-        "by herline 🤍\n\n"
-        "_бренд для тех, кто не вне рамок_\n\n"
+        "<b>by herline</b> 🤍\n\n"
+        "<i>бренд для тех, кто не вне рамок</i>\n\n"
         "здесь вы можете:\n"
         "- изучить наши айтемы\n"
         "- выбрать размер\n"
-        " -оформить заказ\n\n"
+        "- оформить заказ\n\n"
         "дальше я:"
     )
-    await message.answer(text, parse_mode="Markdown", reply_markup=main_menu_kb())
+    await message.answer(text, reply_markup=main_menu_kb(config.webapp_url))
 
-@router.message(F.text == "хочу узнать про доставку и оплату!")
-async def delivery_and_payment(message: Message) -> None:
+
+@router.message(Command("shop"))
+async def cmd_shop(message: Message, config: Config) -> None:
+    if not config.webapp_url:
+        await message.answer("магазин скоро откроется 🤍", reply_markup=main_menu_kb())
+        return
+    await message.answer(
+        "<b>by herline</b> 🤍",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[shop_button(config.webapp_url)]]),
+    )
+
+
+@router.message(F.text == BTN_DELIVERY)
+async def delivery_and_payment(message: Message, config: Config) -> None:
     text = (
-        "*доставка и оплата*\n\n"
-        "После оформления заказа мы связываемсяь с вами для подтверждения деталей.\n\n"
+        "<b>доставка и оплата</b>\n\n"
+        "После оформления заказа мы связываемся с вами для подтверждения деталей.\n\n"
         "Оплата: по согласованию после подтверждения заказа.\n"
         "Доставка: обсуждается индивидуально в зависимости от страны и города.\n\n"
-        "Если у вас есть вопросы по доставке, напишите нам через кнопку *хочу связаться с вами!*."
+        "Если у вас есть вопросы по доставке, напишите нам через кнопку <b>хочу связаться с вами!</b>."
     )
+    await message.answer(text, reply_markup=main_menu_kb(config.webapp_url))
 
-    await message.answer(
-        text,
-        parse_mode="Markdown",
-        reply_markup=main_menu_kb()
-    )
 
-@router.message(F.text == "хочу связаться с вами!")
-async def contact_info(message: Message) -> None:
+@router.message(F.text == BTN_CONTACT)
+async def contact_info(message: Message, config: Config) -> None:
     text = (
-        "*Связаться с нами*\n\n"
+        "<b>Связаться с нами</b>\n\n"
         "Если у вас есть вопросы по размеру, доставке или заказу, напишите мне:\n\n"
         "Telegram: @by_herline_shop\n"
         "Instagram: @by_herline"
-
     )
-
-    await message.answer(
-        text,
-        reply_markup=main_menu_kb()
-    )
+    await message.answer(text, reply_markup=main_menu_kb(config.webapp_url))
