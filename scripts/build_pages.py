@@ -20,6 +20,8 @@ OUT = ROOT / "docs"
 
 
 def main() -> None:
+    # Файл CNAME хранит custom domain для GitHub Pages — его сохраняем при пересборке.
+    cname = (OUT / "CNAME").read_text() if (OUT / "CNAME").exists() else None
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "static").mkdir(parents=True)
@@ -41,6 +43,8 @@ def main() -> None:
     }
     (OUT / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
     (OUT / ".nojekyll").touch()
+    if cname:
+        (OUT / "CNAME").write_text(cname)
     print(f"Готово: {OUT}")
 
 
