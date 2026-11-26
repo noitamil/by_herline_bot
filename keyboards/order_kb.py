@@ -6,6 +6,7 @@ from aiogram.types import (
 )
 
 BTN_CANCEL = "✕ отменить заказ"
+CANCEL_TEXTS = {BTN_CANCEL, "Отменить заказ"}
 BTN_SHARE_PHONE = "📱 отправить мой номер"
 
 

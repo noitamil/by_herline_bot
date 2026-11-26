@@ -9,7 +9,7 @@ from brand import CATEGORIES
 from config import Config
 from data.products import get_product
 from keyboards.catalog_kb import categories_kb, product_card_kb, products_by_category_kb
-from keyboards.main_menu import BTN_CATALOG
+from keyboards.main_menu import CATALOG_TEXTS
 from keyboards.order_kb import sizes_kb
 from states import OrderFlow
 
@@ -35,7 +35,7 @@ async def send_product_card(message: Message, product: dict, config: Config) -> 
     )
 
 
-@router.message(F.text == BTN_CATALOG)
+@router.message(F.text.in_(CATALOG_TEXTS))
 @router.message(Command("catalog"))
 async def open_catalog(message: Message, config: Config) -> None:
     await message.answer(CATALOG_TEXT, reply_markup=categories_kb(config.webapp_url))

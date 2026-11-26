@@ -8,7 +8,7 @@ from config import Config
 from data.products import get_product
 from handlers.catalog import send_product_card
 from keyboards.main_menu import main_menu_kb
-from keyboards.order_kb import BTN_CANCEL, cancel_reply_kb, confirm_order_kb, phone_reply_kb
+from keyboards.order_kb import CANCEL_TEXTS, cancel_reply_kb, confirm_order_kb, phone_reply_kb
 from states import OrderFlow
 
 router = Router()
@@ -57,7 +57,7 @@ async def back_to_product(callback: CallbackQuery, state: FSMContext, config: Co
     await callback.answer()
 
 
-@router.message(F.text == BTN_CANCEL)
+@router.message(F.text.in_(CANCEL_TEXTS))
 async def cancel_order_by_text(message: Message, state: FSMContext, config: Config) -> None:
     if await state.get_state() is None:
         return

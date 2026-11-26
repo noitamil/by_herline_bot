@@ -5,7 +5,7 @@ from aiogram.types import InlineKeyboardMarkup, Message
 
 from config import Config
 from keyboards.catalog_kb import shop_button
-from keyboards.main_menu import BTN_CONTACT, BTN_DELIVERY, main_menu_kb
+from keyboards.main_menu import CONTACT_TEXTS, DELIVERY_TEXTS, main_menu_kb
 
 router = Router()
 
@@ -36,7 +36,7 @@ async def cmd_shop(message: Message, config: Config) -> None:
     )
 
 
-@router.message(F.text == BTN_DELIVERY)
+@router.message(F.text.in_(DELIVERY_TEXTS))
 async def delivery_and_payment(message: Message, config: Config) -> None:
     text = (
         "<b>доставка и оплата</b>\n\n"
@@ -48,7 +48,7 @@ async def delivery_and_payment(message: Message, config: Config) -> None:
     await message.answer(text, reply_markup=main_menu_kb(config.webapp_url))
 
 
-@router.message(F.text == BTN_CONTACT)
+@router.message(F.text.in_(CONTACT_TEXTS))
 async def contact_info(message: Message, config: Config) -> None:
     text = (
         "<b>Связаться с нами</b>\n\n"
